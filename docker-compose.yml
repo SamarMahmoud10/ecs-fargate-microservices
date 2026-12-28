@@ -1,0 +1,29 @@
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+  auth:
+    build: ./services/auth
+    environment:
+      REDIS_URL: redis://redis:6379
+      DEMO_USER: ${DEMO_USER:?set it in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set it in .env}
+    depends_on: { redis: { condition: service_healthy } }
+  orders:
+    build: ./services/orders
+    environment:
+      REDIS_URL: redis://redis:6379
+      NOTIFICATIONS_URL: http://notifications:3000
+    depends_on: { redis: { condition: service_healthy } }
+  notifications:
+    build: ./services/notifications
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on: { redis: { condition: service_healthy } }
+  gateway:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: ["./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [auth, orders, notifications]
